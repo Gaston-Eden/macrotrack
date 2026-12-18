@@ -22,4 +22,3 @@ Les colonnes numeric sans échelle imposée permettent de vérifier la précisio
 Les rôles clients ne modifient jamais directement les tables. Les fonctions publiques vérifient auth.uid(), fixent le chemin de recherche et qualifient chaque table. Les droits de lecture ont une politique RLS par propriétaire. Le client transmet une commande à mt_apply avec un UUID et la révision lue. Le verrou du profil sérialise les validations. Une commande déjà traitée avec la même empreinte ne duplique pas le repas. Les repas ont en plus leur propre version. Une exception annule toute la transaction, y compris les mises à jour de portions.
 
 Une révision globale privilégie la détection des conflits, même si deux modifications concernent des objets différents. Le document complet est relu à chaque écriture. C’est adapté au volume personnel initial. Pour de grands historiques, prévoir des lectures paginées et des révisions par ressource avant d’élargir le public.
-
