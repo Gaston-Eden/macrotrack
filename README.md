@@ -24,7 +24,7 @@ Ouvrir l’adresse locale annoncée par Vite, généralement [localhost:5173](ht
 
 Le projet utilise Supabase Auth par e-mail et PostgreSQL. Il faut configurer une instance avant de stocker des données privées.
 
-1. Préparer un projet Supabase de développement vide. Appliquer [la migration](supabase/migrations/202612180001_journal.sql) une seule fois dans son éditeur SQL. Pour une instance locale avec Docker et la CLI Supabase, lancer `supabase start` à la racine afin de créer les services et d’appliquer les migrations.
+1. Préparer un projet Supabase de développement vide. Appliquer les [migrations](supabase/migrations) dans leur ordre chronologique une seule fois. Pour une instance locale avec Docker et la CLI Supabase, lancer `supabase start` à la racine afin de créer les services et d’appliquer les migrations.
 2. Copier [.env.example](.env.example) en `.env.local`, puis renseigner l’URL et la clé **publiable** du projet. Les valeurs `VITE_` sont incluses dans le navigateur. Ne jamais saisir de secret ou de clé `service_role` ici.
 3. Activer l’inscription par e-mail et configurer les URL de redirection Auth, dont `http://localhost:5173/` en développement. Configurer l’envoi des e-mails pour la confirmation et la récupération du compte.
 4. Redémarrer Vite. Créer un compte, confirmer le lien reçu et choisir son fuseau. Le premier journal privé est vide. Les données de démonstration restent séparées.
@@ -75,7 +75,7 @@ Vitest teste les calculs et applique la migration dans PostgreSQL embarqué via 
 
 ## Publication du site
 
-Pour un hébergement Vite à la racine du domaine, utiliser `npm run build` et servir `dist/` en HTTPS. Définir les deux variables d’environnement avant la compilation et ajouter l’URL du site dans les redirections Auth. Sans variables, la version publiée fonctionne en démo. Pour installer sur iPhone, ouvrir l’URL HTTPS dans Safari, utiliser Partager puis Sur l’écran d’accueil. Vérifier la caméra, les e-mails et l’installation sur appareil réel.
+Pour un hébergement Vite à la racine du domaine, utiliser `npm run build` et servir `dist/` en HTTPS. Définir les deux variables d’environnement avant la compilation et ajouter l’URL du site dans les redirections Auth. Le déploiement Vercel de production impose les deux variables. Une prévisualisation sans configuration ne présente que la démo. Consulter le [guide de migration et de déploiement](docs/migration.md). Pour installer sur iPhone, ouvrir l’URL HTTPS dans Safari, utiliser Partager puis Sur l’écran d’accueil. Vérifier la caméra, les e-mails et l’installation sur appareil réel.
 
 ## Architecture et contributions
 

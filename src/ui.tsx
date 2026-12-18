@@ -33,6 +33,8 @@ interface Context {
   edit: (meal: Meal, food?: Food) => void
   importMeal: () => void
   save: (action: Change) => Promise<void>
+  restore: (source: State) => Promise<void>
+  fresh: () => Promise<State>
   logout: () => Promise<void>
 }
 export const AppContext = createContext<Context | null>(null)

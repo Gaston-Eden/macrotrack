@@ -14,7 +14,7 @@ test('migration, isolation et atomicité des écritures', async () => {
  insert into auth.users values ('${a}'),('${b}');
  create function auth.uid() returns uuid language sql as $$select current_setting('app.uid',true)::uuid$$;
  grant usage on schema auth to authenticated;`)
-    await pg.exec(readFileSync('supabase/migrations/202612180001_journal.sql', 'utf8'))
+    await pg.exec(readFileSync('supabase/migrations/20261218144510_journal.sql', 'utf8'))
     await pg.exec('set role anon')
     await expect(pg.query('select public.mt_read()')).rejects.toThrow(/permission denied/)
     let actor: string = a

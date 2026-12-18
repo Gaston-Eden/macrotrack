@@ -12,3 +12,7 @@ coverage/
 .DS_Store
 supabase/.temp/
 supabase/.branches/
+.vercel/
+backups/
+MacroTrack-*.json
+*.dump

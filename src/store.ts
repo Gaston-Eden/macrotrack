@@ -1,3 +1,4 @@
+import { verifyRestore } from './backup'
 import { createClient } from '@supabase/supabase-js'
 import { apply, conflict, id, zoneHere, type State, type Change } from './domain'
 import { sample } from './demo'
@@ -60,4 +61,20 @@ export function writer(user: string) {
     }
     return data
   }
+}
+
+export async function restoreJournal(user: string, source: State) {
+  if (!db || user === 'demo') throw Error('Connexion requise.')
+  const session = await db.auth.getUser()
+  if (session.data.user?.id !== user) throw Error('Session expirée. Reconnecte-toi.')
+  const { error } = await db.rpc('mt_restore', { actor: user, payload: source })
+  if (error?.message.includes('NONEMPTY_JOURNAL'))
+    throw Error('Ce compte contient déjà des données. Aucun remplacement effectué.')
+  if (error)
+    throw Error(
+      'Import non confirmé. Recharge le journal et vérifie ta sauvegarde avant de réessayer.',
+    )
+  const restored = await readState(user)
+  verifyRestore(source, restored)
+  return restored
 }

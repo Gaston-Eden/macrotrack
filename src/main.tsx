@@ -11,7 +11,7 @@ import {
   ScanBarcode,
 } from 'lucide-react'
 import type { User } from '@supabase/supabase-js'
-import { db, readState, writer } from './store'
+import { db, readState, restoreJournal, writer } from './store'
 import { dateIn, displayDay, draft, type State, type Meal, type Change, type Food } from './domain'
 import { AppContext, Brand, type Page } from './ui'
 import { Home, Journal } from './Dashboard'
@@ -113,12 +113,12 @@ function Workspace({ user, email, exit }: { user: string; email: string; exit: (
   function edit(meal: Meal, food?: Food) {
     open({ meal, food })
   }
-  async function save(change: Change) {
+  async function commit(operation: () => Promise<State>) {
     if (locked.current) throw Error('Une sauvegarde est déjà en cours.')
     locked.current = true
     wait(true)
     try {
-      set(await write(state!, change))
+      set(await operation())
     } finally {
       locked.current = false
       wait(false)
@@ -133,7 +133,9 @@ function Workspace({ user, email, exit }: { user: string; email: string; exit: (
         day,
         email,
         go,
-        save,
+        save: (change: Change) => commit(() => write(state, change)),
+        restore: (source) => commit(() => restoreJournal(user, source)),
+        fresh: () => readState(user),
         edit,
         busy,
         logout,

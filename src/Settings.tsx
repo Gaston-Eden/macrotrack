@@ -1,3 +1,4 @@
+import { Backups } from './Backups'
 import { useState } from 'react'
 import {
   ChartColumn,
@@ -184,6 +185,7 @@ export function Profile() {
         </div>
       </div>
       <div className="stack">
+        {!demo && <Backups />}
         <h2>Outils</h2>
         <div className="card">
           <button className="item" onClick={() => go('Statistiques', today)}>
