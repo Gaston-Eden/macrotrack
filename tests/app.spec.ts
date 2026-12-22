@@ -1,3 +1,4 @@
+import { BarcodeFormat, QRCodeWriter } from '@zxing/library'
 import { expect, test, type Page } from '@playwright/test'
 const click = (p: Page, name: string) =>
   p.getByRole('button', { name, exact: true }).first().click()
@@ -187,4 +188,102 @@ test('conversion explicite, refus du futur, remplacement et déplacement', async
   await p.getByLabel('Date · déplacer').fill('2020-05-09')
   await click(p, 'Enregistrer les modifications')
   await expect(p.getByLabel('Date du journal')).toHaveValue('2020-05-09')
+})
+
+function qr(text: string) {
+  const matrix = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, new Map())
+  return Array.from({ length: matrix.getHeight() }, (_, y) =>
+    Array.from({ length: matrix.getWidth() }, (_, x) => matrix.get(x, y)),
+  )
+}
+
+test('QR en vidéo après une image indisponible, puis arrêt de la caméra', async ({ page }) => {
+  const calls: string[] = []
+  await page.route('https://world.openfoodfacts.org/**', (r) => {
+    calls.push(r.request().url())
+    return r.fulfill({ json: { product: { product_name: 'Produit QR' } } })
+  })
+  await page.evaluate((rows) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 720
+    canvas.height = 1280
+    const ctx = canvas.getContext('2d')!
+    const stream = canvas.captureStream(12)
+    const draw = CanvasRenderingContext2D.prototype.drawImage
+    let failed = false
+    CanvasRenderingContext2D.prototype.drawImage = function (
+      this: CanvasRenderingContext2D,
+      ...args: Parameters<typeof draw>
+    ) {
+      if (!failed && args[0] instanceof HTMLVideoElement) {
+        failed = true
+        throw new DOMException('Image indisponible', 'InvalidStateError')
+      }
+      return draw.apply(this, args)
+    } as typeof draw
+    const timer = setInterval(() => {
+      if (!stream.active) {
+        clearInterval(timer)
+        document.body.dataset.stopped = 'yes'
+        return
+      }
+      ctx.fillStyle = 'white'
+      ctx.fillRect(0, 0, 720, 1280)
+      ctx.fillStyle = 'black'
+      if (failed)
+        rows.forEach((row, y) =>
+          row.forEach((b, x) => {
+            if (b) ctx.fillRect(200 + x * 8, 480 + y * 8, 8, 8)
+          }),
+        )
+    }, 90)
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: async () => stream },
+      configurable: true,
+    })
+  }, qr('https://example.org/01/04006381333931/10/lot?ref=secret'))
+  await click(page, 'Aliments')
+  await click(page, 'Produit')
+  await click(page, 'Scanner un produit')
+  await expect(page.getByText('Produit QR')).toBeVisible({ timeout: 9500 })
+  await expect(page.locator('body')).toHaveAttribute('data-stopped', 'yes')
+  expect(calls).toHaveLength(1)
+  expect(new URL(calls[0]).pathname).toBe('/api/v2/product/4006381333931.json')
+  expect(calls[0]).not.toContain('secret')
+})
+test('lecture locale de photo, QR sans produit puis code valide', async ({ page }) => {
+  const calls: string[] = []
+  await page.route('https://world.openfoodfacts.org/**', (r) => {
+    calls.push(r.request().url())
+    return r.fulfill({ json: { product: { product_name: 'Photo reconnue' } } })
+  })
+  await click(page, 'Aliments')
+  await click(page, 'Produit')
+  async function upload(value: string) {
+    const data = await page.evaluate((rows) => {
+      const c = document.createElement('canvas')
+      c.width = c.height = rows.length * 8
+      const ctx = c.getContext('2d')!
+      ctx.fillStyle = 'white'
+      ctx.fillRect(0, 0, c.width, c.height)
+      ctx.fillStyle = 'black'
+      rows.forEach((row, y) =>
+        row.forEach((b, x) => {
+          if (b) ctx.fillRect(x * 8, y * 8, 8, 8)
+        }),
+      )
+      return c.toDataURL().split(',')[1]
+    }, qr(value))
+    const selection = page.waitForEvent('filechooser')
+    await click(page, 'Lire un code sur une photo')
+    await (
+      await selection
+    ).setFiles({ name: 'image.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') })
+  }
+  await upload('https://example.com/promo')
+  await expect(page.getByText(/QR lu sans identifiant/)).toBeVisible()
+  expect(calls).toHaveLength(0)
+  await upload('4006381333931')
+  await expect(page.getByText('Photo reconnue')).toBeVisible()
+  expect(calls).toHaveLength(1)
 })

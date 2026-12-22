@@ -1,12 +1,24 @@
 import { id, type Food } from './domain'
 export const codeOf = (text: string) => {
   const s = text.trim()
-  return (
-    s.match(/^(?:\d{8}|\d{12,14})$/)?.[0] ??
-    s.match(
-      /^https:\/\/(?:[\w-]+\.)?openfoodfacts\.org\/(?:product|produit)\/(\d{8}|\d{12,14})(?:\/|$)/i,
-    )?.[1]
-  )
+  if (/^(?:\d{8}|\d{12,14})$/.test(s)) return s
+  if (!/^https:\/\//i.test(s)) return
+  let url: URL
+  try {
+    url = new URL(s)
+  } catch {
+    return
+  }
+  if (url.username || url.password) return
+  if (/^(?:[\w-]+\.)?openfoodfacts\.org$/i.test(url.hostname)) {
+    const off = url.pathname.match(/^\/(?:product|produit)\/(\d{8}|\d{12,14})(?:\/|$)/i)
+    if (off) return off[1]
+  }
+  // Digital Link GS1. Ne jamais suivre le lien ni transmettre le lot ou le numéro de série.
+  const gtin = url.pathname.match(/\/01\/(\d{14})(?:\/|$)/)?.[1]
+  if (!gtin) return
+  const sum = [...gtin].reduce((n, c, i) => n + Number(c) * (i % 2 ? 1 : 3), 0)
+  if (sum % 10 === 0) return gtin.replace(/^0/, '')
 }
 export type Product = Partial<Food> & { name: string }
 interface OFF {

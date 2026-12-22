@@ -12,42 +12,71 @@ function Scanner({ found, stop }: { found: (code: string) => void; stop: () => v
     callback.current = found
   }, [found])
   useEffect(() => {
+    const video = ref.current!
     let closed = false,
-      controls: { stop: () => void } | undefined,
-      stream: MediaStream | undefined
+      stream: MediaStream | undefined,
+      timer: number | undefined
+    const help = window.setTimeout(() => {
+      if (!closed)
+        setError(
+          (previous) =>
+            previous || 'Recule un peu le téléphone, évite les reflets ou choisis une photo.',
+        )
+    }, 5500)
     function release() {
-      controls?.stop()
+      clearTimeout(help)
+      clearTimeout(timer)
       stream?.getTracks().forEach((t) => t.stop())
+      video.srcObject = null
     }
     async function start() {
-      const { BrowserMultiFormatReader } = await import('@zxing/browser')
+      const { makeReader, unsupported } = await import('./scan')
       if (closed) return
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' } },
+      const read = makeReader()
+      const media = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+        },
         audio: false,
       })
       if (closed) {
-        release()
+        media.getTracks().forEach((t) => t.stop())
         return
       }
-      controls = await new BrowserMultiFormatReader().decodeFromStream(
-        stream,
-        ref.current!,
-        (result) => {
-          if (!result || closed) return
-          const code = codeOf(result.getText())
-          if (code) {
-            closed = true
-            release()
-            callback.current(code)
-          } else setError('Code non reconnu. Essaie le numéro sous le code-barres.')
-        },
-      )
-      if (closed) release()
+      stream = media
+      video.muted = true
+      video.playsInline = true
+      video.srcObject = media
+      await video.play()
+      let pass = 0
+      function frame() {
+        if (closed) return
+        if (video.readyState >= 2 && video.videoWidth && video.videoHeight) {
+          try {
+            const code = read(video, pass++)
+            if (code) {
+              closed = true
+              release()
+              callback.current(code)
+              return
+            }
+            if (code === null) setError(unsupported)
+          } catch {
+            setError(
+              'Lecture vidéo perturbée. Nouvelle tentative en cours. Tu peux aussi choisir une photo.',
+            )
+          }
+        }
+        timer = window.setTimeout(frame, 180)
+      }
+      frame()
     }
     start().catch(() => {
+      if (closed) return
       release()
-      if (!closed) setError('Caméra indisponible. Vérifie les autorisations ou saisis le code.')
+      setError('Caméra indisponible. Vérifie les autorisations ou choisis une photo.')
     })
     return () => {
       closed = true
@@ -217,6 +246,34 @@ export function Finder({ choose, start = 'list' }: { choose: (f: Food) => void; 
   const [mode, setMode] = useState<Mode>(start),
     [q, setQ] = useState(''),
     [scanning, scan] = useState(false)
+  const photo = useRef<HTMLInputElement>(null)
+  const [reading, setReading] = useState(false)
+  const [photoError, setPhotoError] = useState('')
+  const scanVersion = useRef(0)
+  useEffect(
+    () => () => {
+      scanVersion.current++
+    },
+    [],
+  )
+  async function fromPhoto(file: File) {
+    const version = ++scanVersion.current
+    scan(false)
+    setReading(true)
+    setPhotoError('')
+    setProducts(null)
+    try {
+      const { readPhoto } = await import('./scan')
+      const result = await readPhoto(file)
+      if (scanVersion.current !== version) return
+      if (result.code) search(result.code)
+      else setPhotoError(result.message ?? 'Code illisible.')
+    } catch {
+      if (scanVersion.current === version) setPhotoError('Photo illisible. Essaie une autre image.')
+    } finally {
+      if (scanVersion.current === version) setReading(false)
+    }
+  }
   const [products, setProducts] = useState<Product[] | null>(null)
   const [initial, setInitial] = useState<Partial<Food>>({})
   const task = useTask(),
@@ -226,6 +283,7 @@ export function Finder({ choose, start = 'list' }: { choose: (f: Food) => void; 
     (f) => normalize(f.name).includes(normalize(q)) || f.code?.includes(q.trim()),
   )
   function search(query: string) {
+    setPhotoError('')
     setQ(query)
     scan(false)
     setProducts(null)
@@ -246,6 +304,8 @@ export function Finder({ choose, start = 'list' }: { choose: (f: Food) => void; 
   }
   function create(seed: Partial<Food>) {
     scan(false)
+    scanVersion.current++
+    setReading(false)
     setInitial(seed)
     setMode('new')
   }
@@ -258,6 +318,9 @@ export function Finder({ choose, start = 'list' }: { choose: (f: Food) => void; 
           className={mode === 'list' ? 'selected' : ''}
           onClick={() => {
             scan(false)
+            scanVersion.current++
+            setReading(false)
+            setPhotoError('')
             setMode('list')
           }}
         >
@@ -289,6 +352,7 @@ export function Finder({ choose, start = 'list' }: { choose: (f: Food) => void; 
               label="Nom ou code-barres"
               value={q}
               required
+              disabled={reading}
               maxLength={100}
               onChange={(e) => {
                 setQ(e.target.value)
@@ -297,7 +361,7 @@ export function Finder({ choose, start = 'list' }: { choose: (f: Food) => void; 
             />
             <button
               className="icon self-end"
-              disabled={task.pending}
+              disabled={task.pending || reading}
               aria-label="Rechercher sur Open Food Facts"
             >
               <Search />
@@ -306,17 +370,46 @@ export function Finder({ choose, start = 'list' }: { choose: (f: Food) => void; 
           {scanning ? (
             <Scanner found={search} stop={() => scan(false)} />
           ) : (
-            <button className="secondary" disabled={task.pending} onClick={() => scan(true)}>
+            <button
+              className="secondary"
+              disabled={task.pending || reading}
+              onClick={() => {
+                setPhotoError('')
+                setProducts(null)
+                scan(true)
+              }}
+            >
               <Camera size={19} />
               Scanner un produit
             </button>
           )}
+          <input
+            ref={photo}
+            type="file"
+            accept="image/*"
+            hidden
+            aria-label="Photo du code"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (file) void fromPhoto(file)
+            }}
+          />
+          <button
+            type="button"
+            className="secondary"
+            disabled={task.pending || reading}
+            onClick={() => photo.current?.click()}
+          >
+            {reading ? 'Lecture de la photo…' : 'Lire un code sur une photo'}
+          </button>
+          {photoError && <p role="alert">{photoError}</p>}
           <small>
             Recherche envoyée uniquement sur demande à{' '}
             <a href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">
               Open Food Facts
             </a>{' '}
-            · ODbL. La vidéo reste sur l’appareil.
+            · ODbL. Les photos et la vidéo restent sur l’appareil.
           </small>
           {task.pending && <p role="status">Recherche…</p>}
           {task.alert}

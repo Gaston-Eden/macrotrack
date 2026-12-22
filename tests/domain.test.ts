@@ -90,3 +90,13 @@ test('la recherche externe ne déduit pas de zéro et le QR ne déclenche aucune
   expect(codeOf('https://fr.openfoodfacts.org/produit/12345678/riz')).toBe('12345678')
   expect(codeOf('https://example.com/produit/12345678')).toBeUndefined()
 })
+
+test('QR produit, lien GS1 et refus des liens sans identifiant valide', () => {
+  expect(codeOf('https://fr.openfoodfacts.org/produit/4006381333931?ref=mobile')).toBe(
+    '4006381333931',
+  )
+  expect(codeOf('https://example.org/01/04006381333931/10/lot?ref=secret')).toBe('4006381333931')
+  expect(codeOf('https://example.org/01/04006381333932')).toBeUndefined()
+  expect(codeOf('https://example.org/?url=/01/04006381333931')).toBeUndefined()
+  expect(codeOf('https://openfoodfacts.org.example.org/product/4006381333931')).toBeUndefined()
+})

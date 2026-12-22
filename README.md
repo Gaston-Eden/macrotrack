@@ -36,7 +36,7 @@ Le projet utilise Supabase Auth par e-mail et PostgreSQL. Il faut configurer une
 - Journal par journée et catégorie, heures facultatives, brouillon, déplacement, remplacement, suppression et repas vides. Les anciennes valeurs sont conservées lors des modifications de la bibliothèque.
 - Objectifs facultatifs datés, contrôle de cohérence, synthèse quotidienne, moyennes hebdomadaires et mensuelles. Une journée sans entrée alimentaire est exclue des moyennes.
 - Mesures et poids facultatifs, consentement réversible, historique et courbe. Une mesure par jour. Désactiver le suivi conserve l’historique.
-- Scanner via la caméra, saisie du code et recherche par nom. Un QR est accepté uniquement s’il contient un identifiant reconnu ou une URL produit Open Food Facts. La consultation externe envoie le code ou le terme recherché. La caméra est arrêtée à la fermeture du scanner.
+- Scanner via la caméra ou une photo, saisie du code et recherche par nom. Les QR acceptés contiennent un identifiant numérique, une URL produit Open Food Facts ou un lien HTTPS GS1 avec un GTIN valide dans le chemin `/01/`. Le scanner analyse les images localement et ne suit aucun lien du QR. Pour un QR promotionnel, utiliser le code-barres du produit. La consultation externe envoie le code ou le terme recherché. La caméra est arrêtée à la fermeture du scanner.
 - Import manuel d’un repas JSON avec vérification de chaque correspondance. Aucun appel à une API d’IA.
 - Installation sur l’écran d’accueil et page d’aide hors connexion. Le journal distant nécessite le réseau. Il n’y a pas de file d’attente d’écritures hors ligne.
 
