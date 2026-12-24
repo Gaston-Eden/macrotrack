@@ -914,8 +914,37 @@ nav button {
     margin-bottom: 8px;
   }
 }
+.photoPreview {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 260px;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--cream);
+}
+.chip {
+  color: #355840;
+  background: #e6ecd9;
+  font-size: 11px;
+  font-weight: 650;
+  border-radius: 14px;
+  padding: 3px 9px;
+  white-space: nowrap;
+}
+.spin {
+  animation: mt-spin 0.9s linear infinite;
+}
+@keyframes mt-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   button {
     transition: none;
+  }
+  .spin {
+    animation: none;
   }
 }
