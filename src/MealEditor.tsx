@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeftRight, Plus, Trash2, FileJson, Check } from 'lucide-react'
+import { ArrowLeftRight, Camera, Plus, Trash2, FileJson, Check } from 'lucide-react'
 import {
   id,
   parseAmount,
@@ -18,6 +18,7 @@ import {
 import { Dialog, Field, Summary, useApp, useTask } from './ui'
 import { Finder, FoodForm } from './Library'
 import { parseMeal, example } from './import'
+import { MealPhotoImport } from './MealPhotoImport'
 
 function Quantity({
   food,
@@ -266,6 +267,7 @@ type Step =
   | { view: 'find'; index?: number }
   | { view: 'qty'; food: Food; index?: number; previous?: Entry }
   | { view: 'import' }
+  | { view: 'photo' }
 export function MealEditor({
   initial,
   importing,
@@ -317,6 +319,7 @@ export function MealEditor({
     qty: 'Quantité',
     find: 'Choisir un aliment',
     import: 'Importer un repas',
+    photo: 'Estimer depuis une photo',
   }
   return (
     <Dialog
@@ -349,6 +352,18 @@ export function MealEditor({
             patch({ entries: items, category })
             back()
           }}
+        />
+      )}
+      {step.view === 'photo' && (
+        <MealPhotoImport
+          done={(items, category) => {
+            patch({
+              entries: [...entries, ...items],
+              ...(category !== undefined ? { category } : {}),
+            })
+            back()
+          }}
+          fallbackManual={back}
         />
       )}
       {step.view === 'meal' && (
@@ -430,6 +445,10 @@ export function MealEditor({
           <button type="button" className="secondary" onClick={() => setStep({ view: 'find' })}>
             <Plus size={18} />
             Ajouter un aliment
+          </button>
+          <button type="button" className="secondary" onClick={() => setStep({ view: 'photo' })}>
+            <Camera size={18} />
+            Estimer depuis une photo
           </button>
           {!entries.length && !existing && (
             <button type="button" className="link" onClick={() => setStep({ view: 'import' })}>
